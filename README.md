@@ -6,15 +6,25 @@ A civic engagement platform that matches San Francisco residents with the local 
 [![React](https://img.shields.io/badge/React-18.3-61DAFB?style=flat&logo=react)](https://react.dev/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.8-3178C6?style=flat&logo=typescript)](https://www.typescriptlang.org/)
 
-## The Problem
+## How a Muni proposal reaches a rider
 
-Most SF residents never hear about the parking changes, rent control hearings, school board votes, and transit proposals that directly impact them, until the decision has already been made. The information exists (Legistar publishes every Board of Supervisors meeting), but nobody has time to read committee agendas.
+Imagine San Francisco is considering a proposal called **Extend evening Muni service**. This example uses a fictional title to show how a resident would find the proposal.
+
+1. A rider says they do not drive during [profile verification](frontend/src/pages/Index.tsx). The [dashboard route](backend/routers/dashboard.py) turns `has_car: false` into two extra interests, `transportation` and `bike_lanes`.
+2. The [Legistar importer](backend/services/scrapers/legistar.py) spots “Muni” in the proposal title and tags the legislation with `transportation`.
+3. The [matcher](backend/services/supabase_client.py) checks the first 20 events ordered by date. If the proposal is in that set, the shared `transportation` tag puts it on the rider's dashboard. The rider can save the card to their civic to-do list.
+
+### Where the cards come from
+
+**Configured backend.** The [refresh endpoint](backend/routers/admin.py) pulls meetings and legislation from the [SF Legistar API](https://webapi.legistar.com/v1/sfgov) into Supabase. The dashboard reads that stored snapshot, so freshness depends on the last refresh.
+
+**Demo mode.** If the dashboard request fails, the [frontend client](frontend/src/lib/api.ts) loads [bundled examples](frontend/public/fallback-events.json). If the event list is empty or the fallback fails, the [dashboard](frontend/src/components/dashboard/Dashboard.tsx) generates sample cards. Check the official agenda before acting on a date or proposal.
 
 ## What It Does
 
 1. **Smart onboarding**: Enter your email (and optionally a LinkedIn URL). Nyne.ai enrichment infers your profession, location, work history, social profiles, and likely interests.
 2. **Quick verification**: Review the inferred profile and answer a few targeted questions: Do you drive? Rent or own? Have kids? Use transit?
-3. **Personalized dashboard**: A swipeable card stack presents civic events matched to your profile, sorted by urgency (vote in 48h = Urgent), each with a concrete action: Vote YES/NO, Attend, Testify.
+3. **Personalized dashboard**: A swipeable card stack presents civic events matched to your profile, sorted by urgency and then date, each with a concrete action: Vote YES/NO, Attend, Testify.
 4. **Action tracking**: Accepted cards land in a civic to-do list with Google Calendar links and EmailJS email reminders.
 
 ### Smart Matching
@@ -26,8 +36,6 @@ User attributes are converted into implicit interest tags, then matched against 
 | Has a car | parking, traffic |
 | No car | transportation, bike lanes |
 | Has kids | families, education, youth |
-
-Civic events are pulled live from the [SF Legistar API](https://webapi.legistar.com/v1/sfgov) (Board of Supervisors meetings and legislation), tagged by committee (e.g. Land Use → housing, zoning, transportation), and stored in Supabase.
 
 ## Tech Stack
 
